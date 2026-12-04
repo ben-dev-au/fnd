@@ -123,9 +123,12 @@ def _ordered_list_last_numbers(tokens: list[Any]) -> dict[int, int]:
             counts[i] = 0
         elif tok.type == "ordered_list_close":
             open_lists.pop()
-        elif tok.type == "list_item_open" and open_lists:
-            if tokens[open_lists[-1]].level == tok.level - 1:
-                counts[open_lists[-1]] += 1
+        elif (
+            tok.type == "list_item_open"
+            and open_lists
+            and tokens[open_lists[-1]].level == tok.level - 1
+        ):
+            counts[open_lists[-1]] += 1
     starts = {i: tokens[i].attrGet("start") for i in counts}
     return {i: (1 if starts[i] is None else int(starts[i])) + n - 1 for i, n in counts.items()}
 
