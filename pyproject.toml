@@ -38,7 +38,7 @@ dependencies = [
     # EPUB / HTML / ODF extraction: zip container + XHTML/content.xml parsing.
     # Already resolved transitively via python-docx/python-pptx; declared
     # directly here because fnd/extract/{epub,web,odf}.py import it.
-    "lxml>=6.1.2,<6.3.0",
+    "lxml~=6.2.1",
     "markdown-it-py~=4.3.0",
     # fnd imports private Textual modules with no public route: the markdown
     # blocks (`widgets._markdown`), `_compositor`, `_animator` and

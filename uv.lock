@@ -218,7 +218,7 @@ semantic = [
 
 [package.metadata]
 requires-dist = [
-    { name = "lxml", specifier = ">=6.1.2,<6.3.0" },
+    { name = "lxml", specifier = "~=6.2.1" },
     { name = "markdown-it-py", specifier = "~=4.3.0" },
     { name = "onnxruntime", marker = "extra == 'semantic'", specifier = "~=1.31.0" },
     { name = "platformdirs", specifier = "~=4.14.0" },
