@@ -228,7 +228,7 @@ requires-dist = [
     { name = "python-pptx", specifier = "~=1.0.2" },
     { name = "rich", specifier = "~=15.0.0" },
     { name = "tantivy", specifier = "~=0.27.0" },
-    { name = "termaid", extras = ["rich"], specifier = "~=0.11.0" },
+    { name = "termaid", extras = ["rich"], specifier = "~=0.14.1" },
     { name = "textual", specifier = "~=8.2.8" },
     { name = "tokenizers", marker = "extra == 'semantic'", specifier = "~=0.23.3" },
     { name = "tomli-w", specifier = "~=1.2.0" },
@@ -1344,11 +1344,11 @@ wheels = [
 
 [[package]]
 name = "termaid"
-version = "0.11.0"
+version = "0.14.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/92/fd/0557e3ec30d4a6df6be7a95f193be90a1ef4cdce9cf00f31fd610ff27466/termaid-0.11.0.tar.gz", hash = "sha256:dbd668af7705637a8c5c56d035ce39edc2cbadd417c25d91aa7260120d13a434", size = 512838, upload-time = "2026-11-05T23:06:12.916Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1d/8e/f8265c9229f5b1fd80e0b8af1fa09495c822048d434bbf011276686fabf9/termaid-0.14.1.tar.gz", hash = "sha256:7cfe898cea57ba647a1ac172207620a6c80ab0d5ca2418e2b7c97f0c31c68814", size = 362575, upload-time = "2026-11-25T18:56:43.101Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/52/43/118708150e718c6c000112528b171bd2b927d1cc43ea98842da83582d997/termaid-0.11.0-py3-none-any.whl", hash = "sha256:b97c7464142839c98dc3abc7cfcf676db05c6b9dd59d83192cf0bf75dd85503b", size = 194653, upload-time = "2026-11-05T23:06:11.344Z" },
+    { url = "https://files.pythonhosted.org/packages/61/dc/d58e63b99906dcfee4dc4b8bd5d0d4798db648b6c8052353752ff29f2e33/termaid-0.14.1-py3-none-any.whl", hash = "sha256:53a8a2f26c2f439ef5a155fb63a24868f4766b839624029270f63f9c3cee0a68", size = 216905, upload-time = "2026-11-25T18:56:41.723Z" },
 ]
 
 [package.optional-dependencies]
