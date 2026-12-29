@@ -10,6 +10,8 @@ registers the fence as the scroll anchor (no painted span on diagram art).
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from textual.app import App, ComposeResult
@@ -17,14 +19,20 @@ from textual.app import App, ComposeResult
 from fnd.matching import MatchSpec
 from fnd.tui import mermaid_render
 from fnd.tui.widgets.markdown import _MERMAID_RENDERER, FNDMarkdown, FNDMarkdownFence
+from tests import _hostile_termaid
+from tests._hostile_termaid import RUNAWAY
 
 FLOW = "```mermaid\nflowchart TD\n    A[Start] --> B[End]\n```"
 
 
 @pytest.fixture(autouse=True)
-def _fresh_render_cache() -> None:
-    """The renderer is module-wide: an earlier test's cached diagram would skip a render."""
+def _fresh_renderer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The renderer is module-wide: its cache and worker outlive the test that made them."""
+    _hostile_termaid.install(tmp_path, monkeypatch)
+    _MERMAID_RENDERER.cancel_pending()
     _MERMAID_RENDERER._results.clear()
+    yield
+    _MERMAID_RENDERER.cancel_pending()
 
 
 class _Host(App[None]):
@@ -113,7 +121,7 @@ async def test_match_inside_diagram_registers_anchor() -> None:
 
 @pytest.mark.asyncio
 async def test_a_runaway_diagram_leaves_the_app_responsive_and_shows_source() -> None:
-    """termaid never returns on this label; the loop keeps ticking, then source shows."""
+    """The render never returns; the loop keeps ticking, then source shows."""
     ticks = 0
 
     async def tick() -> None:
@@ -123,7 +131,7 @@ async def test_a_runaway_diagram_leaves_the_app_responsive_and_shows_source() ->
             ticks += 1
 
     ticker = asyncio.create_task(tick())
-    src = '```mermaid\nflowchart TD\n  A["`a*`"] --> B\n```'
+    src = f"```mermaid\n{RUNAWAY}\n```"
     md = FNDMarkdown(src, render_mermaid=True)
     try:
         async with _Host(md).run_test():
@@ -142,13 +150,12 @@ async def test_a_newer_update_wins_over_a_pending_diagram() -> None:
     """A re-update while a diagram renders must not let the older body land."""
     md = FNDMarkdown(FLOW, render_mermaid=True)
     async with _Host(md).run_test() as pilot:
-        md.update('```mermaid\nflowchart TD\n  %% superseded\n  A["`a*`"] --> B\n```')
+        superseded = f"{RUNAWAY}\n  %% superseded"
+        md.update(f"```mermaid\n{superseded}\n```")
         await md.update("plain *text* only")
         await pilot.pause(0.05)
         await md.build_done.wait()
-        superseded = '```mermaid\nflowchart TD\n  %% superseded\n  A["`a*`"] --> B\n```'
-        code = superseded.removeprefix("```mermaid\n").removesuffix("\n```")
-        while not _MERMAID_RENDERER.is_prepared(code):
+        while not _MERMAID_RENDERER.is_prepared(superseded):
             await asyncio.sleep(0.05)
         await pilot.pause()
         assert not list(md.query(FNDMarkdownFence))
@@ -176,7 +183,7 @@ async def test_a_section_cut_short_by_the_budget_is_never_captured(
     from fnd.tui.preview.frozen import freeze
 
     monkeypatch.setattr(mermaid_render, "PREPARE_BUDGET_S", 0.05)
-    src = '```mermaid\nflowchart TD\n  %% budget\n  A["`a*`"] --> B\n```\n\n' + FLOW
+    src = f"```mermaid\n{RUNAWAY}\n```\n\n{FLOW}"
     md = FNDMarkdown(src, render_mermaid=True)
     async with _Host(md).run_test() as pilot:
         await md.build_done.wait()

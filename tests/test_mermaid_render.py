@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from rich.console import Console
@@ -14,17 +15,15 @@ from rich.text import Text
 
 import fnd.tui.mermaid_render as m
 from fnd.tui.mermaid_render import MermaidRenderer
+from tests import _hostile_termaid
+from tests._hostile_termaid import ENDLESS, RUNAWAY
 
 FLOW = "flowchart TD\n  A[Start] --> B[End]"
-#: termaid never returns on this label and grows memory at about 280 MB/s.
-LABEL_HANG = 'flowchart TD\n  A["`a*`"] --> B'
-#: 900 edges from one statement: layout and routing run far past the time limit.
-AMPERSAND_FAN = (
-    "flowchart TD\n  "
-    + " & ".join(f"a{i}" for i in range(30))
-    + " --> "
-    + " & ".join(f"b{i}" for i in range(30))
-)
+
+
+@pytest.fixture(autouse=True)
+def _termaid_that_hangs_on_cue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _hostile_termaid.install(tmp_path, monkeypatch)
 
 
 def _prepared(r: MermaidRenderer, source: str, **kw: object) -> Text | None:
@@ -61,7 +60,7 @@ def test_art_keeps_termaid_styles():
     assert out == m.termaid.render_rich(FLOW)
 
 
-@pytest.mark.parametrize("hostile", [LABEL_HANG, AMPERSAND_FAN], ids=["label-hang", "fan"])
+@pytest.mark.parametrize("hostile", [RUNAWAY, ENDLESS], ids=["runaway", "endless"])
 def test_hostile_diagram_falls_back_within_the_time_limit(hostile: str):
     r = MermaidRenderer()
     started = time.monotonic()
@@ -76,7 +75,7 @@ def test_memory_cap_stops_a_runaway_render_before_the_time_limit(
     monkeypatch.setattr(m, "RENDER_TIMEOUT_S", 60.0)
     monkeypatch.setattr(m, "WORKER_MEMORY_LIMIT", 200 * 1024 * 1024)
     started = time.monotonic()
-    assert _prepared(MermaidRenderer(), LABEL_HANG) is None
+    assert _prepared(MermaidRenderer(), RUNAWAY) is None
     assert time.monotonic() - started < 30
 
 
@@ -92,9 +91,9 @@ def test_a_failed_source_is_not_retried(monkeypatch: pytest.MonkeyPatch):
     r = MermaidRenderer()
     calls: list[str] = []
     monkeypatch.setattr(r._worker, "render", lambda key, wanted: calls.append(key[0]))
-    _prepared(r, LABEL_HANG)
-    _prepared(r, LABEL_HANG)
-    assert calls == [LABEL_HANG]
+    _prepared(r, RUNAWAY)
+    _prepared(r, RUNAWAY)
+    assert calls == [RUNAWAY]
 
 
 def test_cache_hit_does_not_reinvoke(monkeypatch: pytest.MonkeyPatch):
@@ -167,7 +166,7 @@ def test_render_keeps_a_read_entry_from_eviction(monkeypatch: pytest.MonkeyPatch
 def test_cancel_pending_stops_queued_renders_promptly():
     """A quit mid-render waits for neither the running render nor the queued ones."""
     r = MermaidRenderer()
-    hostile = [LABEL_HANG + f"\n  %% {i}" for i in range(5)]
+    hostile = [RUNAWAY + f"\n  %% {i}" for i in range(5)]
 
     async def run() -> float:
         job = asyncio.ensure_future(r.prepare(hostile))
@@ -185,8 +184,8 @@ def test_a_section_stops_rendering_at_its_budget(monkeypatch: pytest.MonkeyPatch
     """Sources left past the budget stay unprepared: shown as source, retried later."""
     monkeypatch.setattr(m, "PREPARE_BUDGET_S", 0.1)
     r = MermaidRenderer()
-    asyncio.run(r.prepare([LABEL_HANG, FLOW]))
-    assert r.is_prepared(LABEL_HANG)
+    asyncio.run(r.prepare([RUNAWAY, FLOW]))
+    assert r.is_prepared(RUNAWAY)
     assert not r.is_prepared(FLOW)
 
 
@@ -195,7 +194,7 @@ def test_cancel_during_worker_start_up_is_prompt():
     r = MermaidRenderer()
 
     async def run() -> float:
-        job = asyncio.ensure_future(r.prepare([LABEL_HANG]))
+        job = asyncio.ensure_future(r.prepare([RUNAWAY]))
         await asyncio.sleep(0.01)
         started = time.monotonic()
         r.cancel_pending()
@@ -203,7 +202,7 @@ def test_cancel_during_worker_start_up_is_prompt():
         return time.monotonic() - started
 
     assert asyncio.run(run()) < 1.0
-    assert not r.is_prepared(LABEL_HANG)
+    assert not r.is_prepared(RUNAWAY)
 
 
 def test_a_cancel_while_the_worker_is_spawning_is_not_lost(monkeypatch: pytest.MonkeyPatch):
@@ -224,7 +223,7 @@ def test_a_cancel_while_the_worker_is_spawning_is_not_lost(monkeypatch: pytest.M
     r = MermaidRenderer()
 
     async def run() -> float:
-        job = asyncio.ensure_future(r.prepare([LABEL_HANG]))
+        job = asyncio.ensure_future(r.prepare([RUNAWAY]))
         assert await asyncio.to_thread(spawning.wait, 5)
         started = time.monotonic()
         r.cancel_pending()
@@ -235,7 +234,7 @@ def test_a_cancel_while_the_worker_is_spawning_is_not_lost(monkeypatch: pytest.M
     assert asyncio.run(run()) < 1.0
     assert r._worker._proc is None
     assert [p.poll() is not None for p in spawned] == [True]
-    assert not r.is_prepared(LABEL_HANG)
+    assert not r.is_prepared(RUNAWAY)
 
 
 @pytest.mark.skipif(not hasattr(signal, "SIGTSTP"), reason="no job control")
